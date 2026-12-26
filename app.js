@@ -21,7 +21,7 @@ function icon(i) {
 const $ = (s) => document.querySelector(s),
   root = $("#screen");
 const places =
-  "海边 山野 城市 古镇 草地 夜市 车站 咖啡馆 雪山 沙漠 露营地 游乐园".split(
+  "海边 山野 城市 古镇 草地 夜市 车站 咖啡馆 雪山 沙漠 露营地 游乐园 峡谷 盐湖".split(
     " ",
   );
 const styles =
@@ -41,6 +41,8 @@ const tips = [
   "让脚印形成引导线，避免直视烈日",
   "帐篷放在画面一角，留出天空",
   "把灯串放在人物身后",
+  "沿开放步道取景，留出岩层的纵深",
+  "在开放区域取景，保留完整倒影",
 ];
 const poses = [
   "回眸一瞬",
@@ -147,6 +149,28 @@ const frames = edits.map(([l,s,rows,title,call,tip,...directions],i) => {
 samples.push(...frames);
 
 const frameInfo = p => edits[p - 8];
+const wideByPose = new Map();
+const panoramas = landscapes.map(shot => {
+  const p = poses.length;
+  wideByPose.set(p,shot);
+  poses.push(shot.title);
+  prompts.push(shot.calls[0]);
+  moves.push(shot.moves.join("|"));
+  return [shot.place,shot.moves.length,shot.style,p,"w-"+shot.id];
+});
+samples.push(...panoramas);
+const sizes = ["不限","近景","中景","全身","远景"];
+// Legacy sprite positions and frame IDs keep existing favourites compatible.
+const fullBody = new Set(["2-1","3-1","4-0","4-3","5-3"]);
+const medium = new Set(["1-1","1-2","1-3","2-2","2-4","3-4","4-1","4-4","4-5","5-0","5-4","6-2","6-3","6-4"]);
+const legacySizes = [2,1,1,2,3,2,2,2,2,1,3,3,3,2,2,3];
+function sizeOf(x) {
+  if (wideByPose.has(x[3])) return 4;
+  if (x.length===4) return 0;
+  if (typeof x[4]==="number") return legacySizes[samples.findIndex(y=>y[4]===x[4] && y[5]===x[5] && y[6]===x[6])];
+  return fullBody.has(x[4]) ? 3 : medium.has(x[4]) ? 2 : 1;
+}
+let scale = 0;
 let page = "home",
   place = -1,
   num = 0,
@@ -192,7 +216,7 @@ const head = (en, t, right = "") =>
   "</h1>" +
   right +
   "</nav>";
-const loc = (i) => [
+const loc = (i) => i >= 12 ? [i === 12 ? "w-5-2" : "w-6-0"] : [
   1,
   [551, 702, 856][i % 3],
   [214, 374, 534, 698][Math.floor(i / 3)],
@@ -236,6 +260,7 @@ function fit() {
 window.addEventListener("resize", fit);
 const names = "ABCDEF";
 function points(n, p) {
+  if (wideByPose.has(p)) return wideByPose.get(p).marks;
   const shot = frameInfo(p);
   if (shot) {
     const rows = [...shot[2]].map(Number);
@@ -292,10 +317,10 @@ function shuffle(a) {
     .map((x) => x[1]);
 }
 function deck() {
-  if (!local && !num && style < 0 && place < 0)
+  if (!local && !num && !scale && style < 0 && place < 0)
     return roll === 3
-      ? [frames[0],frames[31],frames[14],frames[9],samples[4]]
-      : shuffle(samples.filter(x => x !== samples[4])).slice(0,6);
+      ? [frames[0],frames[31],frames[14],frames[9],panoramas[15]]
+      : [...shuffle(samples.filter(x => sizeOf(x)!==4)).slice(0,4),shuffle(panoramas)[0]];
   let l = place < 0 ? 0 : place,
     n = num || 3,
     s = style < 0 ? 0 : style;
@@ -303,14 +328,15 @@ function deck() {
     (x) =>
       (place < 0 || x[0] === place) &&
       (!num || x[1] === num) &&
-      (style < 0 || x[2] === style),
+      (style < 0 || x[2] === style) && (!scale || sizeOf(x) === scale),
   );
+  if (scale && !a.length) return [];
   if (a.length) {
-    const fresh = a.filter(x => frameInfo(x[3]));
-    const old = a.filter(x => !frameInfo(x[3]));
+    const fresh = a.filter(x => frameInfo(x[3]) || wideByPose.has(x[3]));
+    const old = a.filter(x => !fresh.includes(x));
     const ordered = roll === 3 ? [...fresh,...old] : shuffle(a);
     if (ordered.length > 1 && ordered[0] === items[0] && roll > 3) ordered.push(ordered.shift());
-    if (ordered.length > 1) return ordered;
+    if (ordered.length > 1 || scale || wideByPose.has(ordered[0][3])) return ordered;
     // Keep the exact match first and offer additional poses for the same shoot.
     const [locId,count,styleId,poseId] = ordered[0];
     const alternatives = shuffle([0,1,2,3,4,5,6,7].filter(id => id !== poseId));
@@ -319,7 +345,13 @@ function deck() {
   return shuffle([0,1,2,3,4,5,6,7]).slice(0,6).map(p => [l,n,s,p]);
 }
 const thumb = (x) => (x.length > 4 ? x.slice(4) : loc(x[0]));
+const wideCard = (x,i,wall) => btn("open:"+i,
+  '<img loading="lazy" src="frames/'+x[4]+'.webp" alt="'+poses[x[3]]+'">' +
+  (wall ? "" : '<span><small>'+x[1]+' 人　/　'+places[x[0]]+'</small>'+poses[x[3]]+'</span>'),"wideCard");
+const scaleBar = () => '<div class="sizes" role="group" aria-label="景别"><small>景别</small>' +
+  sizes.map((t,i)=>'<button data-a="scale:'+i+'" aria-pressed="'+(scale===i)+'">'+t+'</button>').join("")+'</div>';
 const card = (x, i, wall = false) =>
+  wideByPose.has(x[3]) ? wideCard(x,i,wall) :
   x.length === 4
     ? btn(
         "open:" + i,
@@ -354,7 +386,7 @@ const img = (k) =>
 const heart = () =>
   btn("fav", fav.some((x) => key(x) === key(current)) ? "♥" : "♡", "heart");
 const view = (x) =>
-  x.length > 4 ? photo(thumb(x), "", "", frameInfo(x[3]) ? "1" : "1.22", x[2] === 5 ? "mono" : "") : diagram(x);
+  x.length > 4 ? photo(thumb(x), "", "", wideByPose.has(x[3]) ? "1024/504" : frameInfo(x[3]) ? "1" : "1.22", x[2] === 5 ? "mono" : "") : diagram(x);
 const results = new Map();
 function show() {
   window.speechSynthesis?.cancel();
@@ -377,7 +409,8 @@ function show() {
     .join("");
   let [l, n, s, p] = current || samples[5],
     html = "",
-    filtered = num || place >= 0 || style >= 0;
+    wide = wideByPose.get(p),
+    filtered = scale || num || place >= 0 || style >= 0;
   switch (page) {
     case "home":
     case "results": {
@@ -391,15 +424,21 @@ function show() {
             btn("saved", "♡", "heart") +
             "</nav>"
           : head("YOUR ROLL", "你们的这一卷") + img("scene");
+      html += scaleBar();
       if (!wall)
         html +=
           '<div class="row"><small>' +
-          [places[place], num ? num + " 人" : "", styles[style]]
+          [places[place], num ? num + " 人" : "", styles[style],scale ? sizes[scale] : ""]
             .filter(Boolean)
             .join(" · ") +
           "</small>" +
           btn("clear", "清除筛选", "fit") +
           "</div>";
+      if (!items.length) {
+        html += "<p>当前组合暂无样片，试试放宽地点或风格。</p>" +
+          actions(goBtn("broaden","只看人数和景别"));
+        break;
+      }
       html +=
         '<div class="film grid ' +
         (wall ? (roll === 3 ? "wall" : "wall mixed") : "") +
@@ -426,7 +465,7 @@ function show() {
       break;
     case "styles":
       html =
-        head("PEOPLE & STYLE", "人数与风格") +
+        head("PEOPLE & STYLE", "人数与风格") + scaleBar() +
         number() +
         '<div class="grid film" style="margin-top:14px">' +
         styles
@@ -459,7 +498,7 @@ function show() {
         (img("people") || img("scene")) +
         file("people", "选择合照（可选）") +
         "<p>穿着今天的衣服，选好人数和地点。使用内置样片和站位方案，不会对照片换脸或换装。</p>" +
-        number() +
+        number() + scaleBar() +
         '<select id="place">' +
         places
           .map(
@@ -486,7 +525,7 @@ function show() {
         " · " +
         n +
         "人 · " +
-        styles[s] +
+        styles[s] + (sizeOf(current) ? " · " + sizes[sizeOf(current)] : "") +
         "</small><h2>" +
         poses[p] +
         "</h2>" +
@@ -496,7 +535,7 @@ function show() {
             '<div class="line"><span>' +
             names[i] +
             "</span>" +
-            (frameInfo(p) ? m[i] : n === 1
+            (wide || frameInfo(p) ? m[i] : n === 1
               ? [
                   "侧身回头，放松肩膀",
                   "轻轻靠坐，看向远处",
@@ -518,18 +557,18 @@ function show() {
                 ]) +
             "</div>",
         ).join("") +
-        actions(btn("next", "换姿势"), goBtn("position", "看站位"));
+        actions(btn("next", wide ? "换张远景" : "换姿势"), goBtn("position", "看站位"));
       break;
     }
     case "position":
       html =
         head("CAMERA POSITION", "站位与机位") +
-        (local && photos.people
+        (wide ? view(current) : local && photos.people
           ? img("people")
           : frameInfo(p) ? view(current) : photo(thumb(current), "", "", "2.2")) +
         diagram(current) +
         "<p>" +
-        (frameInfo(p) ? frameInfo(p)[5] : tips[l] +
+        (wide ? wide.camera.slice(0,-1) : frameInfo(p) ? frameInfo(p)[5] : tips[l] +
         "。" +
         [
           "横构图，人物放在侧三分之一处",
@@ -553,7 +592,7 @@ function show() {
         ' ”</p><div class="row">' +
         goBtn("speak", "播放口令") +
         btn("cue", "换个互动") +
-        "</div><p>动作刚开始时连拍，保留笑起来的那一刻。</p>" +
+        "</div><p>" + (wide ? wide.camera : "动作刚开始时连拍，保留笑起来的那一刻。") + "</p>" +
         actions(goBtn("finish", "拍完了 ✓"));
       break;
     case "saved":
@@ -623,6 +662,8 @@ function show() {
   fit();
 }
 function callout() {
+  const wide = wideByPose.get(current[3]);
+  if (wide) return wide.calls[cue];
   if (!cue && frameInfo(current[3])) return prompts[current[3]];
   return cue
     ? (current[1] === 1
@@ -662,6 +703,7 @@ function go(to) {
       (["home", "results"].includes(trail.at(-1)) && !items.includes(current)))
   )
     current = items[0];
+  if (page === "guide" && !current) { page = trail.pop() || "home"; }
   if (page === "director") cue = 0;
   if (page === "review") photos.result = results.get(key(current)) || "";
   show();
@@ -682,11 +724,20 @@ document.addEventListener("click", (e) => {
     case "style":
       style = style === i ? -1 : i;
       break;
+    case "scale":
+      scale = i;
+      if (page === "home" || page === "results") items = deck();
+      break;
+    case "broaden":
+      place = style = -1;
+      return go("home");
     case "reset":
+      scale = 0;
       style = -1;
       num = 0;
       break;
     case "clear":
+      scale = 0;
       place = style = -1;
       num = 0;
       return go("home");
@@ -707,6 +758,14 @@ document.addEventListener("click", (e) => {
       return go(page === "history" ? "review" : "guide");
     case "next": {
       const [l, n, s, p] = current;
+      if (wideByPose.has(p) || scale) {
+        const pool = wideByPose.has(p) ? panoramas : samples.filter(x=>sizeOf(x)===sizeOf(current));
+        const options = pool.filter(x=>x[1]===n);
+        const exact = options.filter(x=>(place<0 || x[0]===l) && (style<0 || x[2]===s));
+        const cycle = exact.length>1 ? exact : options;
+        current = cycle[(cycle.findIndex(x=>key(x)===key(current))+1)%cycle.length] || current;
+        break;
+      }
       const related = frames.filter(x => x[1] === n && (place < 0 || x[0] === l) && (style < 0 || x[2] === s));
       if (frameInfo(p) && related.length > 1) {
         current = related[(related.findIndex(x => key(x) === key(current)) + 1) % related.length];
@@ -729,7 +788,7 @@ document.addEventListener("click", (e) => {
         toggle(done, "done", current);
       return go("review");
     case "cue":
-      cue = (cue % 3) + 1;
+      cue = wideByPose.has(current[3]) ? (cue+1)%3 : (cue % 3) + 1;
       break;
     case "speak":
       if (!window.speechSynthesis)
