@@ -25,7 +25,7 @@ const places =
     " ",
   );
 const styles =
-  "电影大片 日系文艺 错位搞笑 复古港风 青春抓拍 黑白杂志 松弛感 夜景闪光".split(
+  "电影大片 日系文艺 创意搞笑 复古港风 青春抓拍 黑白杂志 松弛感 夜景闪光".split(
     " ",
   );
 const tips = [
@@ -95,6 +95,58 @@ const samples = [
   [6, 3, 3, 1, 4, 32, 698, 215, 126],
   [8, 3, 0, 2, 4, 263, 698, 215, 126],
 ];
+// One row per image: place, style, rows from back to front, title,
+// photographer's cue, framing, then individual directions from left to right.
+const edits = [
+  [0,0,"1","风把红带走","顺着风转过来，围巾不用管！","从下风侧平拍，等围巾飘出肩线","肩背朝海，转头越过肩膀笑"],
+  [2,5,"1","光切过墙","朝亮处走一步，别看我。","低机位对齐墙面斜线，让脸落在亮处","手插口袋迈大步，抬眼看楼顶"],
+  [3,1,"1","巷口的秘密","悄悄问它，今天几点关门？","侧面平拍，等猫主动靠近，别惊动它","与猫保持距离，手掩嘴轻轻前倾"],
+  [5,3,"1","雨夜一碗面","先停一下，抬眼找我。","隔着店门斜拍，留住湿地的霓虹反光","筷子停在碗上方，只抬眼不抬头"],
+  [4,4,"1","晴天呼吸","闭眼吸口气，让风吹过来。","从小径边蹲低拍，花朵遮住画面下沿","放松肩膀，闭眼仰头微笑"],
+  [7,6,"1","窗外来信","看窗外刚刚经过的那辆车。","相机与眼睛齐平，利用窗框留白","手背轻托下巴，侧脸朝窗"],
+  [0,1,"2","伞下一刻","背靠背，轮流讲一句冷笑话！","把伞沿留在画面上方，脸避开硬阴影","侧身向左，闭眼迎风","背靠同伴，转向镜头笑"],
+  [1,4,"2","跑进夏天","慢跑两步，互相看一眼！","在平地侧前方连拍，给迈步留空间","拉住背包带，侧头看同伴","落后半步，抬头笑"],
+  [2,3,"2","街角双主角","抬下巴，看对面楼顶。","低角度取两侧楼房，让街巷线条汇聚","稍向右倾，手臂轻搭同伴肩膀","重心向后，脸转向左边"],
+  [11,2,"2","棉花糖胡子","一二三，谁的胡子最像？","正面近拍，摩天轮留在两人身后","拿一小缕糖放在鼻下，斜眼看右边","嘟嘴挤眼，轻轻夹住糖丝"],
+  [10,6,"2","山里碰杯","杯子轻碰，给今天取个名字！","从椅子扶手高度拍，杯子不要挡脸","坐直举杯，仰头笑","身体前倾，杯子伸向中间"],
+  [6,5,"2","下一站见","先别说再见，互相看三秒。","在安全线内用长焦平拍，车厢作背景","放低下巴，侧身向右","抬眼看对方，肩膀放松"],
+  [8,4,"3","雪线回头","听到快门声，一起回头！","雪峰放上方，三张脸稍微错开","从左侧回头笑","背朝镜头，回头看我","侧脸贴近中间的人"],
+  [9,0,"3","沙丘节拍","站稳再轮流抬脚，鞋底给我看！","在平缓沙地低机位连拍，收全脚尖","走近半步，抬脚向前","弯膝抬腿，手放松","慢半拍抬脚，身体稍后仰"],
+  [7,6,"3","三人密谈","两边各说一种今晚想吃的菜！","从桌子对面平拍，饮品放画面下缘","掩嘴看向中间","托腮听，忍不住就笑","向左靠，手挡在嘴边"],
+  [5,7,"3","夜宵开场","烤串举到脸旁，假装拍广告！","侧前方补光，串尖朝外，留住摊灯","歪头，举串到脸侧","闭眼做享受的表情","推一下眼镜，对镜头笑"],
+  [3,2,"21","武林大会","各出一招，定住别笑！","用院门框住三人，手掌避开人脸","后排左侧，侧身亮掌","后排右侧，一手高举","前排压低重心，伸掌向前"],
+  [0,4,"111","甲板来风","从后往前，依次探出头！","沿内侧栏杆斜拍，所有人留在护栏内","站最后，闭眼迎风","居中，向侧面探头","最靠近镜头，转身大笑"],
+  [0,4,"22","追着浪跑","两排错开，朝我小跑三步！","站在干沙上迎面连拍，留出脚下浪花","后排左侧迈小步","后排右侧向前倾","前排左边摆臂笑","前排中间看镜头跑"],
+  [2,5,"22","台阶唱片封面","后排看远处，前排看我。","平拍台阶，后排的脸从前排肩膀间露出","后排左边抱膝笑","后排右边侧坐抬头","前排靠左，手搭膝盖","前排靠右，单手托腮"],
+  [11,2,"22","摩天轮鬼脸","三秒钟，每个人做不同的鬼脸！","手机放低仰拍，摩天轮弧线围住脸","后排左边吐舌","后排右边张圆嘴","前排左边闭眼嘟嘴","前排右边眯眼露齿笑"],
+  [3,1,"4","沿河慢走","继续走，最右边偷偷回头！","沿河岸步道从背后平拍，保留石桥","靠内侧慢走","背好包，看向石桥","自然摆臂看前方","从肩膀上方回头笑"],
+  [10,6,"121","晚风和弦","跟着节奏哼一句，别看镜头。","从圈外拍，帐篷暖光放在右后方","靠帐篷坐高一点，听歌笑","左侧坐低，抬头听","中间抱琴，低头拨弦","右侧托脸看向弹琴的人"],
+  [4,1,"22","野餐开拍","拿相机的人喊三二一，大家看他！","利用草地逆光，取景下方留出野餐篮","后排戴帽仰头笑","后排端起相机","左前方屈膝坐，侧头笑","右前方身体前倾看同伴"],
+  [9,0,"32","日落乐队","后排摆酷，前排唱副歌！","太阳放在头顶留白处，正面补一点光","左后抱琴，抬下巴","正后方直视镜头","右后歪头露齿笑","左前仰头大笑","右前嘟嘴，轻靠同伴"],
+  [7,6,"5","挤一张桌","靠过来，笑场的人请喝咖啡！","坐在桌子对面平拍，五张脸排成浅弧","左侧朝内笑","手掩嘴靠近中间","坐直仰头笑","从右边探头","手托脸看镜头"],
+  [2,7,"32","蓝调天台","前排伸手打招呼，后排看过来！","远离屋顶边缘，蓝调时刻用闪光补脸","左后扬起下巴","中间看镜头笑","右后抬手比耶","左前向镜头伸手","右前轻轻歪头"],
+  [6,3,"5","候车五分钟","手提行李，一起看站牌！","站在安全线内，沿站棚斜线拍全身","左侧提箱站直","向左歪头笑","中间抬头看远处","向左靠近中间的人","右侧拎包，抬起下巴"],
+  [1,4,"1211","山顶滑翔","张开手臂，像飞机一样转弯！","在平坦草坡略微俯拍，山峰留在上方","最后方双臂斜展","左边伸手向外","中间仰头笑","右边张开双臂","最前方靠近镜头笑"],
+  [5,2,"32","夜市尖叫照","假装看见了今晚的账单！","把灯笼放在画面边缘，靠近拍表情","左后抬头张嘴","中间双手贴脸","右后歪头瞪眼","左前吐舌笑","右前手掌托住脸"],
+  [0,6,"33","落日大合照","后排挤进来，前排给我三个表情！","两排紧靠，夕阳放在后排头顶上方","左后向内歪头笑","中间抬下巴","右后看同伴笑","左前闭眼比耶","中间嘟嘴","右前靠向中间大笑"],
+  [8,4,"33","六色雪山","大家喊出今天最冷的温度！","雪峰留在上方，给前排脸部补光","左后斜靠中间","中间抓住背包带","右后张嘴笑","左前仰头笑","中间拉紧衣领","右前低肩看镜头"],
+  [10,6,"33","营灯亮了","后排举杯，前排猜谁先睡着！","灯放在前排膝盖前，用侧光照亮后排","左后举杯","中间仰头笑","右后举杯向内靠","左前闭眼笑","中间双手托脸","右前看向同伴"],
+  [2,5,"33","六人黑白刊","墨镜戴好，所有人停住两秒。","正面略低拍，三人一排，台阶边线保持水平","左后抬头","中间手撑下巴","右后挺直背","左前双手托脸","中间抬高下巴","右前单手靠脸"],
+  [4,2,"33","草地超人队","听到出发，各自摆英雄招牌动作！","蹲低仰拍，拳头避开同伴的脸","左后伸拳向上","中间抬头望天","右后弯臂亮肌肉","左前伸手向镜头","中间叉腰抬头","右前张手向外"],
+  [11,7,"33","最后一班摩天轮","后排喊茄子，前排故意不配合！","让轮心在后排头顶，闪光前先对焦眼睛","左后张嘴大笑","中间抬头眯眼笑","右后向中间靠","左前闭眼比耶","中间抬起下巴","右前嘟嘴"],
+];
+const frames = edits.map(([l,s,rows,title,call,tip,...directions],i) => {
+  const n = Math.floor(i / 6) + 1;
+  const id = n + "-" + i % 6;
+  const p = poses.length;
+  poses.push(title);
+  prompts.push(call);
+  moves.push(directions.join("|"));
+  return [l,n,s,p,id];
+});
+samples.push(...frames);
+
+const frameInfo = p => edits[p - 8];
 let page = "home",
   place = -1,
   num = 0,
@@ -156,11 +208,14 @@ const photo = (src, a, label = "", ratio = "", extra = "") =>
   extra +
   '" style="' +
   (ratio ? "aspect-ratio:" + ratio : "") +
-  '"><img alt="" data-pos="' +
+  '">' +
+  (typeof src[0] === "string"
+    ? '<img class="frame" alt="" src="frames/' + src[0] + '.webp">'
+    : '<img alt="" data-pos="' +
   src.join(",") +
   '" src="0' +
   src[0] +
-  '.png">' +
+  '.png">') +
   (label ? '<span class="caption">' + label + "</span>" : "") +
   "</button>";
 function fit() {
@@ -181,6 +236,14 @@ function fit() {
 window.addEventListener("resize", fit);
 const names = "ABCDEF";
 function points(n, p) {
+  const shot = frameInfo(p);
+  if (shot) {
+    const rows = [...shot[2]].map(Number);
+    return rows.flatMap((count, row) => Array.from({length: count}, (_,col) => [
+      50 + (col - (count - 1)/2) * Math.min(24, 86/count),
+      rows.length === 1 ? 35 : 13 + row * 49 / (rows.length - 1)
+    ]));
+  }
   return Array.from({ length: n }, (_, i) => {
     const f = n > 3 && p !== 5,
       cols = f ? Math.ceil(n / 2) : n,
@@ -230,7 +293,9 @@ function shuffle(a) {
 }
 function deck() {
   if (!local && !num && style < 0 && place < 0)
-    return roll === 3 ? samples.slice(0, 5) : shuffle(samples).slice(0, 5);
+    return roll === 3
+      ? [frames[0],frames[31],frames[14],frames[9],samples[4]]
+      : shuffle(samples.filter(x => x !== samples[4])).slice(0,6);
   let l = place < 0 ? 0 : place,
     n = num || 3,
     s = style < 0 ? 0 : style;
@@ -240,12 +305,18 @@ function deck() {
       (!num || x[1] === num) &&
       (style < 0 || x[2] === style),
   );
-  let list = shuffle(a);
-  if (!num && list.length) n = list[0][1];
-  if (place < 0 && list.length) l = list[0][0];
-  for (let p of shuffle([0, 1, 2, 3, 4, 5, 6, 7]))
-    if (!list.some((x) => x[3] === p)) list.push([l, n, s, p]);
-  return list.slice(0, 6);
+  if (a.length) {
+    const fresh = a.filter(x => frameInfo(x[3]));
+    const old = a.filter(x => !frameInfo(x[3]));
+    const ordered = roll === 3 ? [...fresh,...old] : shuffle(a);
+    if (ordered.length > 1 && ordered[0] === items[0] && roll > 3) ordered.push(ordered.shift());
+    if (ordered.length > 1) return ordered;
+    // Keep the exact match first and offer additional poses for the same shoot.
+    const [locId,count,styleId,poseId] = ordered[0];
+    const alternatives = shuffle([0,1,2,3,4,5,6,7].filter(id => id !== poseId));
+    return [...ordered, ...alternatives.slice(0,3).map(id => [locId,count,styleId,id])];
+  }
+  return shuffle([0,1,2,3,4,5,6,7]).slice(0,6).map(p => [l,n,s,p]);
 }
 const thumb = (x) => (x.length > 4 ? x.slice(4) : loc(x[0]));
 const card = (x, i, wall = false) =>
@@ -258,9 +329,9 @@ const card = (x, i, wall = false) =>
     : photo(
         thumb(x),
         "open:" + i,
-        wall ? "" : poses[x[3]],
+        wall ? "" : x[1] + "人 · " + poses[x[3]],
         wall ? "" : "1.02",
-        x.length === 4 ? "plan" : "",
+        x[2] === 5 ? "mono" : "",
       );
 const pick = (k, t, v) =>
   '<button data-a="' + k + '"><small>' + t + "</small>" + v + "</button>";
@@ -283,7 +354,7 @@ const img = (k) =>
 const heart = () =>
   btn("fav", fav.some((x) => key(x) === key(current)) ? "♥" : "♡", "heart");
 const view = (x) =>
-  x.length > 4 ? photo(thumb(x), "", "", "1.22") : diagram(x);
+  x.length > 4 ? photo(thumb(x), "", "", frameInfo(x[3]) ? "1" : "1.22", x[2] === 5 ? "mono" : "") : diagram(x);
 const results = new Map();
 function show() {
   window.speechSynthesis?.cancel();
@@ -331,14 +402,14 @@ function show() {
           "</div>";
       html +=
         '<div class="film grid ' +
-        (wall ? "wall" : "") +
+        (wall ? (roll === 3 ? "wall" : "wall mixed") : "") +
         '">' +
         items.map((x, i) => card(x, i, wall)).join("") +
         "</div>" +
         (items.some((x) => x.length === 4)
           ? '<span class="tag">字母代表同行人，点开查看逐人动作</span>'
           : "") +
-        actions(goBtn("shuffle", icon(5) + "换一卷"));
+        (items.length > 1 ? actions(goBtn("shuffle", icon(5) + (wall ? "换一卷" : "打乱顺序"))) : "");
       break;
     }
     case "places":
@@ -425,7 +496,7 @@ function show() {
             '<div class="line"><span>' +
             names[i] +
             "</span>" +
-            (n === 1
+            (frameInfo(p) ? m[i] : n === 1
               ? [
                   "侧身回头，放松肩膀",
                   "轻轻靠坐，看向远处",
@@ -455,10 +526,10 @@ function show() {
         head("CAMERA POSITION", "站位与机位") +
         (local && photos.people
           ? img("people")
-          : photo(thumb(current), "", "", "2.2")) +
+          : frameInfo(p) ? view(current) : photo(thumb(current), "", "", "2.2")) +
         diagram(current) +
         "<p>" +
-        tips[l] +
+        (frameInfo(p) ? frameInfo(p)[5] : tips[l] +
         "。" +
         [
           "横构图，人物放在侧三分之一处",
@@ -469,7 +540,7 @@ function show() {
           "找明暗交界，让眼睛朝向光源",
           "平视抓拍，给视线方向留白",
           "用侧面的灯光照亮脸部",
-        ][s] +
+        ][s]) +
         "。</p>" +
         actions(goBtn("director", "开始引导"));
       break;
@@ -552,6 +623,7 @@ function show() {
   fit();
 }
 function callout() {
+  if (!cue && frameInfo(current[3])) return prompts[current[3]];
   return cue
     ? (current[1] === 1
         ? [
@@ -569,6 +641,7 @@ function callout() {
       : prompts[current[3]];
 }
 function go(to) {
+  const from = page;
   if (to === "back") page = trail.pop() || "home";
   else {
     if (to === "home") trail = [];
@@ -577,7 +650,7 @@ function go(to) {
   }
   if (page === "home" || page === "results") {
     local = page === "results";
-    items = deck();
+    if (to !== "back" || !items.length || !["guide","review","saved","list","history"].includes(from)) items = deck();
   }
   if (page === "people") {
     if (!num) num = 3;
@@ -634,6 +707,11 @@ document.addEventListener("click", (e) => {
       return go(page === "history" ? "review" : "guide");
     case "next": {
       const [l, n, s, p] = current;
+      const related = frames.filter(x => x[1] === n && (place < 0 || x[0] === l) && (style < 0 || x[2] === s));
+      if (frameInfo(p) && related.length > 1) {
+        current = related[(related.findIndex(x => key(x) === key(current)) + 1) % related.length];
+        break;
+      }
       current = samples.find(
         (x) => x[0] === l && x[1] === n && x[3] === (p + 1) % 8 && x[2] === s,
       ) || [l, n, s, (p + 1) % 8];
