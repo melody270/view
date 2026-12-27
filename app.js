@@ -148,7 +148,8 @@ const frames = edits.map(([l,s,rows,title,call,tip,...directions],i) => {
 });
 samples.push(...frames);
 
-const frameInfo = p => edits[p - 8];
+const albumInfo = new Map();
+const frameInfo = p => albumInfo.get(p) || edits[p - 8];
 const wideByPose = new Map();
 const panoramas = landscapes.map(shot => {
   const p = poses.length;
@@ -159,12 +160,17 @@ const panoramas = landscapes.map(shot => {
   return [shot.place,shot.moves.length,shot.style,p,"w-"+shot.id];
 });
 samples.push(...panoramas);
+const album=installAlbum();
+samples.push(...album);
+const batch=36;
+let visibleCount=batch, returnScroll=0;
 const sizes = ["不限","近景","中景","全身","远景"];
 // Legacy sprite positions and frame IDs keep existing favourites compatible.
 const fullBody = new Set(["2-1","3-1","4-0","4-3","5-3"]);
 const medium = new Set(["1-1","1-2","1-3","2-2","2-4","3-4","4-1","4-4","4-5","5-0","5-4","6-2","6-3","6-4"]);
 const legacySizes = [2,1,1,2,3,2,2,2,2,1,3,3,3,2,2,3];
 function sizeOf(x) {
+  if (albumInfo.has(x[3])) return 3;
   if (wideByPose.has(x[3])) return 4;
   if (x.length===4) return 0;
   if (typeof x[4]==="number") return legacySizes[samples.findIndex(y=>y[4]===x[4] && y[5]===x[5] && y[6]===x[6])];
@@ -234,7 +240,7 @@ const photo = (src, a, label = "", ratio = "", extra = "") =>
   (ratio ? "aspect-ratio:" + ratio : "") +
   '">' +
   (typeof src[0] === "string"
-    ? '<img class="frame" alt="" src="frames/' + src[0] + '.webp">'
+    ? '<img loading="lazy" decoding="async" class="frame" alt="" src="frames/' + src[0] + '.webp">'
     : '<img alt="" data-pos="' +
   src.join(",") +
   '" src="0' +
@@ -317,32 +323,22 @@ function shuffle(a) {
     .map((x) => x[1]);
 }
 function deck() {
+  visibleCount=batch;
   if (!local && !num && !scale && style < 0 && place < 0)
     return roll === 3
-      ? [frames[0],frames[31],frames[14],frames[9],panoramas[15]]
+      ? [frames[0],album[2*180+4*30+6],album[9*180+2*30+11],frames[9],panoramas[15]]
       : [...shuffle(samples.filter(x => sizeOf(x)!==4)).slice(0,4),shuffle(panoramas)[0]];
-  let l = place < 0 ? 0 : place,
-    n = num || 3,
-    s = style < 0 ? 0 : style;
   let a = samples.filter(
     (x) =>
       (place < 0 || x[0] === place) &&
       (!num || x[1] === num) &&
       (style < 0 || x[2] === style) && (!scale || sizeOf(x) === scale),
   );
-  if (scale && !a.length) return [];
-  if (a.length) {
-    const fresh = a.filter(x => frameInfo(x[3]) || wideByPose.has(x[3]));
-    const old = a.filter(x => !fresh.includes(x));
-    const ordered = roll === 3 ? [...fresh,...old] : shuffle(a);
-    if (ordered.length > 1 && ordered[0] === items[0] && roll > 3) ordered.push(ordered.shift());
-    if (ordered.length > 1 || scale || wideByPose.has(ordered[0][3])) return ordered;
-    // Keep the exact match first and offer additional poses for the same shoot.
-    const [locId,count,styleId,poseId] = ordered[0];
-    const alternatives = shuffle([0,1,2,3,4,5,6,7].filter(id => id !== poseId));
-    return [...ordered, ...alternatives.slice(0,3).map(id => [locId,count,styleId,id])];
-  }
-  return shuffle([0,1,2,3,4,5,6,7]).slice(0,6).map(p => [l,n,s,p]);
+  // Interleave groups so broad filters show a mix of places and headcounts.
+  if(roll===3 && place>=0 && num) return a.sort((x,y)=>Number(albumInfo.has(y[3]))-Number(albumInfo.has(x[3])));
+  const ordered=shuffle(a);
+  if (ordered.length>1 && ordered[0]===items[0]) ordered.push(ordered.shift());
+  return ordered;
 }
 const thumb = (x) => (x.length > 4 ? x.slice(4) : loc(x[0]));
 const wideCard = (x,i,wall) => btn("open:"+i,
@@ -431,7 +427,7 @@ function show() {
           [places[place], num ? num + " 人" : "", styles[style],scale ? sizes[scale] : ""]
             .filter(Boolean)
             .join(" · ") +
-          "</small>" +
+          " · " + items.length + " 张</small>" +
           btn("clear", "清除筛选", "fit") +
           "</div>";
       if (!items.length) {
@@ -443,8 +439,9 @@ function show() {
         '<div class="film grid ' +
         (wall ? (roll === 3 ? "wall" : "wall mixed") : "") +
         '">' +
-        items.map((x, i) => card(x, i, wall)).join("") +
+        items.slice(0,visibleCount).map((x, i) => card(x, i, wall)).join("") +
         "</div>" +
+        (items.length>visibleCount ? actions(btn("more","加载更多 · "+visibleCount+" / "+items.length)) : "") +
         (items.some((x) => x.length === 4)
           ? '<span class="tag">字母代表同行人，点开查看逐人动作</span>'
           : "") +
@@ -664,6 +661,10 @@ function show() {
 function callout() {
   const wide = wideByPose.get(current[3]);
   if (wide) return wide.calls[cue];
+  if (albumInfo.has(current[3])) {
+    const p=current[3];
+    return [prompts[p],moves[p].split("|")[0]+"！", "保持这个姿势，放松肩膀，看向光线来的方向。","再来一次，听到三就笑出来！一、二、三！"][cue];
+  }
   if (!cue && frameInfo(current[3])) return prompts[current[3]];
   return cue
     ? (current[1] === 1
@@ -707,7 +708,7 @@ function go(to) {
   if (page === "director") cue = 0;
   if (page === "review") photos.result = results.get(key(current)) || "";
   show();
-  scrollTo(0, 0);
+  scrollTo(0, to==="back" && from==="guide" && ["home","results"].includes(page) ? returnScroll : 0);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-a]");
@@ -741,12 +742,21 @@ document.addEventListener("click", (e) => {
       place = style = -1;
       num = 0;
       return go("home");
+    case "more": {
+      const end=Math.min(items.length,visibleCount+batch);
+      root.querySelector(".grid").insertAdjacentHTML("beforeend",items.slice(visibleCount,end).map((x,i)=>card(x,visibleCount+i)).join(""));
+      visibleCount=end;
+      if(end===items.length) b.parentElement.remove();
+      else b.textContent="加载更多 · "+end+" / "+items.length;
+      fit(); return;
+    }
     case "shuffle":
       roll++;
       items = deck();
       scrollTo(0, 0);
       break;
     case "open":
+      if(page==="home"||page==="results") returnScroll=scrollY;
       current = (
         page === "history"
           ? done
@@ -758,6 +768,14 @@ document.addEventListener("click", (e) => {
       return go(page === "history" ? "review" : "guide");
     case "next": {
       const [l, n, s, p] = current;
+      if(albumInfo.has(p)){
+        const group=album.filter(x=>x[0]===l && x[1]===n);
+        const matches=group.filter(x=>style<0 || x[2]===s);
+        const cycle=matches.length>1?matches:group;
+        current=cycle[(cycle.findIndex(x=>x[3]===p)+1)%cycle.length];
+        scrollTo(0,0);
+        break;
+      }
       if (wideByPose.has(p) || scale) {
         const pool = wideByPose.has(p) ? panoramas : samples.filter(x=>sizeOf(x)===sizeOf(current));
         const options = pool.filter(x=>x[1]===n);
@@ -788,7 +806,7 @@ document.addEventListener("click", (e) => {
         toggle(done, "done", current);
       return go("review");
     case "cue":
-      cue = wideByPose.has(current[3]) ? (cue+1)%3 : (cue % 3) + 1;
+      cue = albumInfo.has(current[3]) ? (cue+1)%4 : wideByPose.has(current[3]) ? (cue+1)%3 : (cue % 3) + 1;
       break;
     case "speak":
       if (!window.speechSynthesis)

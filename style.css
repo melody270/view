@@ -443,3 +443,6 @@ a {
 #screen {container-type:inline-size}
 .wall.mixed { grid-template-rows:auto; }
 .wall.mixed .wideCard { grid-column:1/-1; }
+.pic img.frame[src^="frames/a/"] {object-fit:contain}
+.wall:not(.mixed) .pic img.frame {object-fit:cover}
+.row small {flex:1;line-height:1.6}
